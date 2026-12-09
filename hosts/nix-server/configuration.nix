@@ -1,5 +1,76 @@
 { inputs, config, pkgs, ... }:
 
+let
+  zfs-send-latest = pkgs.writeShellApplication {
+    name = "zfs-send-latest";
+    runtimeInputs = with pkgs; [
+      coreutils
+      openssh
+      zfs
+    ];
+    text = ''
+      if [ "$(id -u)" -ne 0 ]; then
+        echo "Run this command as root, for example: sudo zfs-send-latest" >&2
+        exit 1
+      fi
+
+      target_host="cameron@10.10.10.109"
+      target_root="backup/send"
+      if [ "$#" -eq 0 ]; then
+        datasets=(tank/pictures apps/docker)
+      else
+        datasets=("$@")
+      fi
+
+      for dataset in "''${datasets[@]}"; do
+        case "$dataset" in
+          tank/pictures|apps/docker) ;;
+          *)
+            echo "Unsupported dataset: $dataset" >&2
+            exit 1
+            ;;
+        esac
+
+        latest_snapshot="$(zfs list -H -t snapshot -o name -s creation "$dataset" | tail -n 1)"
+        if [ -z "$latest_snapshot" ]; then
+          echo "No snapshots found for $dataset" >&2
+          exit 1
+        fi
+
+        snapshot_tag="''${latest_snapshot#*@}"
+        destination="$target_root/$dataset"
+
+        if ssh "$target_host" sudo -n zfs list -H -o name "$destination@$snapshot_tag" >/dev/null 2>&1; then
+          echo "$dataset is already at $snapshot_tag"
+          continue
+        fi
+
+        base_snapshot=""
+        while IFS= read -r candidate_snapshot; do
+          candidate_tag="''${candidate_snapshot#*@}"
+          if ssh "$target_host" sudo -n zfs list -H -o name "$destination@$candidate_tag" >/dev/null 2>&1; then
+            base_snapshot="$candidate_snapshot"
+          fi
+        done < <(zfs list -H -t snapshot -o name -s creation "$dataset")
+
+        if [ -n "$base_snapshot" ]; then
+          echo "Sending $dataset@$snapshot_tag incrementally from $base_snapshot"
+          zfs send -p -I "$base_snapshot" "$latest_snapshot" |
+            ssh "$target_host" sudo -n zfs receive -uF -d "$target_root"
+        else
+          if ssh "$target_host" sudo -n zfs list -H -o name "$destination" >/dev/null 2>&1; then
+            echo "No common snapshot found for existing destination $destination" >&2
+            exit 1
+          fi
+
+          echo "Sending full snapshot $latest_snapshot"
+          zfs send -p "$latest_snapshot" |
+            ssh "$target_host" sudo -n zfs receive -uF -d "$target_root"
+        fi
+      done
+    '';
+  };
+in
 {
   imports =
     [
@@ -81,6 +152,18 @@
   ];
   services.zfs.autoScrub.enable = true;
   services.zfs.trim.enable = true;
+  environment.systemPackages = [ zfs-send-latest ];
+  security.sudo.extraRules = [
+    {
+      users = [ "cameron" ];
+      commands = [
+        {
+          command = "/run/current-system/sw/bin/zfs-send-latest";
+          options = [ "NOPASSWD" ];
+        }
+      ];
+    }
+  ];
 
   services.sanoid = {
     enable = true;

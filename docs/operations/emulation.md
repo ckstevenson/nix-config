@@ -35,6 +35,17 @@ There is currently no released, usable Xbox One or Xbox Series emulator for
 this Linux workstation. XWine1 is an unreleased project, so it is not added
 to the configuration.
 
+## Ocarina of Time recompilation
+
+- **Quiver Launcher** (`quiver-launcher`) is installed as a pinned AppImage
+  package. It can discover and manage community applications such as Longshot.
+- **Longshot Launcher** (`longshot-launcher`) is installed as a pinned AppImage.
+  On first run, point it at your own supported Switch 2 Ocarina of Time dump;
+  the launcher downloads the builder and compiles the native Linux game locally.
+
+Longshot does not include Nintendo game data. Keep the dump outside the Nix
+repository and follow the laws that apply to your own backups.
+
 ## Firmware and game files
 
 Only dump games and system files from hardware and media you own, and follow

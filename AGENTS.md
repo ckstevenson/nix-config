@@ -8,11 +8,20 @@ nixos-rebuild build --flake .#<hostname>           # NixOS: workstation, ideapad
 # Apply configuration
 sudo nixos-rebuild switch --flake .#<hostname>     # NixOS
 
+# Deploy the x86_64 workstation from the Mac
+ssh cameron@10.10.10.109 \
+  'cd /home/cameron/dev/nix-config && sudo nixos-rebuild switch --flake .#workstation'
+
 # Validate flake and check syntax
 nix flake check --show-trace                       # Full validation with error details
 nixpkgs-fmt <file.nix>                            # Format single Nix file
 pre-commit run --all-files                        # Run all quality checks
 ```
+
+The Mac is `aarch64-darwin`, so it cannot build or apply the `x86_64-linux`
+workstation configuration locally. Use the SSH deployment command above after
+the workstation is reachable. Keep unrelated files in the remote checkout
+untouched.
 
 ## Code Style
 - **Formatting**: Use `nixpkgs-fmt` (2-space indentation, consistent attributes)

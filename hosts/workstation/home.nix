@@ -54,6 +54,7 @@
       piper
       python3
       rbw
+      signal-desktop
       spotify
       wget
       wl-clipboard

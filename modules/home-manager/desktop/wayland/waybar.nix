@@ -80,6 +80,21 @@ in
         label.module {
           padding: 0 5px;
         }
+        #custom-mullvad, #custom-tailscale, #idle_inhibitor {
+          margin: 0 3px;
+          padding: 0 9px;
+        }
+        #custom-mullvad {
+          margin-left: 10px;
+        }
+        #idle_inhibitor {
+          margin-right: 10px;
+          padding-right: 14px;
+          border-right: 1px solid #${config.colorScheme.palette.base03};
+        }
+        #battery {
+          margin-left: 4px;
+        }
         #workspaces button.active {
           border-bottom: 3px solid #${config.colorScheme.palette.base0E};
         }

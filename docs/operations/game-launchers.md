@@ -23,6 +23,8 @@ You can also launch any program from a terminal with its command name.
 | **Limo** (`limo`) | Manage Mod Organizer 2-style game mod lists where supported. |
 | **ProtonUp-Qt** (`protonup-qt`) | Install and manage custom Proton and Wine-GE versions used by Steam or Lutris. |
 | **Steam ROM Manager** (`steam-rom-manager`) | Generate Steam shortcuts for emulator games and import them into Steam. |
+| **Quiver Launcher** (`quiver-launcher`) | Browse, install, and manage supported community applications from release catalogs. |
+| **Longshot Launcher** (`longshot-launcher`) | Build and launch the native Ocarina of Time recompilation from your own game dump. |
 
 ## Standalone console launchers
 
@@ -67,3 +69,6 @@ the Nix configuration.
   store optimisation automatically.
 - **vkBasalt**: optional Vulkan post-processing, enabled per application with
   its environment variables.
+
+Longshot's first-run setup asks for the supported game files. It builds the
+game locally; no Nintendo game data is shipped in this configuration.

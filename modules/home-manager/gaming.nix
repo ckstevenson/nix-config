@@ -1,6 +1,7 @@
 { config, pkgs, lib, inputs, ... }:
 let
   lichii = pkgs.callPackage ./pkgs/lichii.nix { };
+  longshotLauncher = pkgs.callPackage ./pkgs/longshot-launcher.nix { };
   nexus = pkgs.callPackage "${inputs.nexus.outPath}/nix/package.nix" {
     buildFHSEnv = args: pkgs.buildFHSEnv (args // {
       multiArch = true;
@@ -32,22 +33,12 @@ in
   config = lib.mkIf config.gaming.enable {
     home.packages = with pkgs; [
       goverlay
-      (limo.overrideAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          substituteInPlace src/core/progressnode.h \
-            --replace-fail '#include <vector>' '#include <vector>
-          #include <cstdint>'
-          substituteInPlace src/core/progressnode.cpp \
-            --replace-fail '#include <numeric>' '#include <numeric>
-          #include <cstdint>'
-          substituteInPlace src/core/versionchangelog.cpp \
-            --replace-fail '#include <algorithm>' '#include <algorithm>
-          #include <iomanip>'
-        '';
-      }))
+      (pkgs.callPackage ./pkgs/quiver.nix { })
+      limo
       lutris
       mangohud
       nexus
+      longshotLauncher
       protonup-qt
       steam-rom-manager
       (retroarch.withCores (

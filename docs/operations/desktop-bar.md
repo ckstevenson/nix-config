@@ -18,3 +18,8 @@ shutdown actions.
 The Tailscale button changes network connectivity. Turning it off drops
 connections using Tailscale, including SSH sessions that use a Tailscale
 address. Use the workstation's LAN address when testing this control.
+
+The VPN and idle controls have larger click targets and are visually separated
+from the battery and system metrics. The idle inhibitor temporarily prevents
+Hypridle's idle actions, such as screen locking or suspend, while it is
+activated; it does not disable manual locking.
