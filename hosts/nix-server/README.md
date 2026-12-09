@@ -112,6 +112,45 @@ customComponents = [
 ];
 ```
 
+### HTTP Configuration Storage
+
+Home Assistant migrates the `http:` YAML block into `/var/lib/hass/.storage/http`.
+After migration, Home Assistant ignores the YAML block and manages HTTP settings
+from **Settings > System > Network**. Keep HTTP settings in the Home Assistant UI;
+do not add an `http` block to `home-assistant.nix`.
+
+The `.storage/http` file is mutable Home Assistant state and is not managed by
+Nix. The stable configuration contains the active values. A pending configuration
+is a short-lived trial created when HTTP settings change; it must be confirmed or
+Home Assistant reverts it.
+
+For the reverse proxy used by this host, `trusted_proxies` must contain:
+
+```yaml
+trusted_proxies:
+  - 172.31.0.0/24
+use_x_forwarded_for: true
+```
+
+Manage these values at **Settings > System > Network > HTTP server**. Before
+manual recovery, stop Home Assistant and back up the storage file:
+
+```bash
+sudo systemctl stop home-assistant.service
+sudo cp -a /var/lib/hass/.storage/http \
+  "/var/lib/hass/.storage/http.bak.$(date +%Y%m%d%H%M%S)"
+```
+
+Restore ownership and restart after any direct recovery:
+
+```bash
+sudo chown hass:hass /var/lib/hass/.storage/http
+sudo systemctl start home-assistant.service
+```
+
+Do not overwrite the whole `.storage` directory. It contains unrelated
+Home Assistant-managed state such as users, devices, entities, and integrations.
+
 ### MQTT Broker (Mosquitto)
 ```nix
 services.mosquitto = {
@@ -146,11 +185,6 @@ services.esphome = {
 - **Smart Plugs**: Desk and media center power monitoring
 - **Auto Power-off**: Automatic shutdown during night hours when usage < 20W
 - **Linked Devices**: Synchronized plug control for related devices
-
-#### Fuel Price Monitoring
-- **Tankerkoenig Integration**: Real-time gasoline prices from local stations
-- **Price Alerts**: Push notifications when fuel drops below €1.60
-- **Multi-station Monitoring**: 8 local gas stations tracked
 
 #### Mobile Notifications
 ```nix

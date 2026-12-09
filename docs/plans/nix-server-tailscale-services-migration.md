@@ -29,7 +29,8 @@ Migrate and validate one service at a time. Do not disable its Traefik route unt
 Migration working assumptions:
 
 - Active Compose definitions copied for inspection live at `/home/cameron/compose` on `nix-server`.
-- Docker inspection and Compose commands run as the `cameron` user without `sudo`.
+- Running Compose projects currently report source files under `/srv/docker/homelab/compose`; `/home/cameron/compose` is the user-readable inspection copy.
+- Docker inspection and Compose commands run as the `cameron` user without `sudo`, using `DOCKER_HOST=unix:///var/run/docker.sock` for the active rootful daemon. Do not use the separate empty rootless daemon at `/run/user/1000/docker.sock`.
 - Existing minute, hourly, and daily ZFS snapshots are the rollback baseline. Do not remove or replace them.
 - The first foundation change may be deployed with a NixOS rebuild after reviewing its diff and validation results.
 
@@ -292,6 +293,117 @@ Then stop Traefik, close router forwards for `80/443`, remove Cloudflare API cre
 
 ## Validation Commands
 
+## Operator Runbook
+
+Run steps in order. Stop at failed gate. Do not remove existing ZFS snapshots, destroy Docker volumes, apply OpenTofu changes, enable firewall, or retire Traefik until later gates explicitly allow it.
+
+### 1. Establish Current-State Evidence
+
+On `nix-server` as `cameron`:
+
+```bash
+cd /home/cameron/compose
+export DOCKER_HOST=unix:///var/run/docker.sock
+find . -maxdepth 3 -type f \( -name 'compose.yml' -o -name 'compose.yaml' -o -name 'docker-compose.yml' -o -name 'docker-compose.yaml' \) -print | sort
+docker compose ls
+docker ps -a
+docker ps --format 'table {{.Names}}\t{{.Ports}}\t{{.Status}}'
+ss -ltnup
+```
+
+For every active Compose file, inspect resolved configuration and project status. Do not commit resolved output because it can contain secrets:
+
+```bash
+docker compose -f /home/cameron/compose/<project>/compose.yml config
+docker compose -f /home/cameron/compose/<project>/compose.yml ps
+```
+
+Record without exposing secret values: Compose file and project name, container/image, host/container ports, network mode, volumes, bind mounts, health checks, restart policy, Traefik labels, and services retaining LAN/non-HTTP protocols.
+
+Gate: every migration-table service has source Compose definition, current listener, data path, and rollback route.
+
+### 2. Verify Rollback Evidence
+
+Inspect existing state without creating or deleting snapshots:
+
+```bash
+zpool status -v
+zfs list -o name,used,avail,refer,mountpoint
+zfs list -t snapshot -o name,used,refer,creation
+findmnt -T /srv/docker
+findmnt -T /var/lib/docker
+findmnt -T /var/lib/hass
+findmnt -T /var/lib/mosquitto
+```
+
+Confirm minute, hourly, and daily snapshots exist for datasets containing service data. Record dataset names and naming patterns. Do not run `zfs snapshot`, `zfs destroy`, or `zfs rollback` during this gate.
+
+Gate: pools healthy, service datasets known, existing snapshots visible.
+
+### 3. Capture Tailscale And Traefik State
+
+```bash
+export DOCKER_HOST=unix:///var/run/docker.sock
+tailscale status --json > /home/cameron/tailscale-status.json
+tailscale serve status --json > /home/cameron/tailscale-serve.json 2>&1 || true
+tailscale ip -4 > /home/cameron/tailscale-ipv4.txt
+tailscale debug prefs > /home/cameron/tailscale-prefs.txt
+docker inspect traefik > /home/cameron/traefik-inspect.json 2>/dev/null || true
+```
+
+Keep files private. Record current node identity, Tailscale IP, MagicDNS suffix, advertised subnet route, exit-node advertisement, absence of Serve endpoints, and Traefik `80/443` listeners.
+
+Gate: current Tailscale route and exit-node behavior documented before tag or authentication change.
+
+### 4. Prepare And Deploy First NixOS Foundation Change
+
+From repository checkout:
+
+```bash
+git diff -- hosts/nix-server/configuration.nix docs/plans/nix-server-tailscale-services-migration.md
+nix flake check --show-trace
+nixos-rebuild build --flake .#nix-server
+sudo nixos-rebuild switch --flake .#nix-server
+```
+
+Keep first change limited to reviewed foundation work. Do not enable firewall or advertise Serve endpoint before backend health. Confirm pinned nixpkgs supports native `services.tailscale.serve` option shape before adding it.
+
+Verify after deploy:
+
+```bash
+systemctl --failed
+systemctl status tailscaled
+tailscale status
+tailscale serve status --json
+```
+
+Gate: build passes and Tailscale retains node identity, subnet route, and exit-node advertisement.
+
+### 5. Migrate Homer Pilot
+
+Use Homer/dashboard first. Assign unique loopback backend port, preserve volume, add Tailscale Service with `advertised = false`, and keep Traefik route and old binding.
+
+As `cameron`:
+
+```bash
+docker compose -f /home/cameron/compose/<homer-project>/compose.yml up -d
+docker compose -f /home/cameron/compose/<homer-project>/compose.yml ps
+curl --fail http://127.0.0.1:<homer-port>/
+ss -ltnup | grep ':<homer-port>'
+```
+
+Only after local health passes, advertise Service. Test from MBP and Pixel: MagicDNS, HTTPS certificate, ACL authorization, page load, links, logs, systemd health, and continued Traefik access.
+
+Observe planned period. Then remove only Homer's Traefik route and old public binding. Record acceptance evidence and rollback commands.
+
+### 6. Repeat Per Service
+
+Repeat pilot steps in documented order: Grafana, Prometheus, Alertmanager, SearXNG, Kavita, Jellyfin, Servarr, MotionEye, Omada, Pi-hole UI, Nextcloud, Vaultwarden, then Home Assistant and ESPHome if required. Each service needs unique backend port, health check, client validation, observation period, acceptance record, and rollback path.
+
+### 7. Retire Traefik Last
+
+Retire Traefik only after every criterion in `Traefik Retirement Criteria` passes. Then stop Traefik, close router forwards, remove Cloudflare credentials, archive ACME data, and remove old DNS records after retention period.
+
 From `infrastructure/tailscale/`:
 
 ```bash
@@ -316,7 +428,7 @@ After reviewing the first foundation change, it may be deployed with:
 sudo nixos-rebuild switch --flake .#nix-server
 ```
 
-Run Docker and Compose inspection as `cameron`, without `sudo`, using Compose definitions under `/home/cameron/compose`.
+Run Docker and Compose inspection as `cameron`, without `sudo`, using `DOCKER_HOST=unix:///var/run/docker.sock` and Compose definitions under `/home/cameron/compose`.
 
 On `nix-server` and clients, verify:
 

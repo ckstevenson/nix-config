@@ -37,6 +37,37 @@
   };
 
   outputs = { nixpkgs, ... }@inputs: {
+    devShells.aarch64-darwin.default =
+      let
+        pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+      in
+      pkgs.mkShell {
+        packages = with pkgs; [
+          age
+          curl
+          jq
+          opentofu
+          rbw
+          sops
+          tailscale
+        ];
+
+        shellHook = ''
+          if ! TAILSCALE_OAUTH_CLIENT_ID="$(rbw get --field username 'Tailscale Tofu Client')"; then
+            echo "Unable to read Bitwarden entry: Tailscale Tofu Client" >&2
+            return 1
+          fi
+          if ! TAILSCALE_OAUTH_CLIENT_SECRET="$(rbw get 'Tailscale Tofu Client')"; then
+            echo "Unable to read Bitwarden secret: Tailscale Tofu Client" >&2
+            return 1
+          fi
+          export TAILSCALE_OAUTH_CLIENT_ID TAILSCALE_OAUTH_CLIENT_SECRET
+          export TAILSCALE_TAILNET="tail4e22c.ts.net"
+          export TAILSCALE_TOFU_ROOT="$PWD/infrastructure/tailscale"
+          echo "Tailscale OpenTofu environment loaded for $TAILSCALE_TAILNET"
+        '';
+      };
+
     nixosConfigurations = {
       workstation = nixpkgs.lib.nixosSystem {
         specialArgs = { inherit inputs; };
