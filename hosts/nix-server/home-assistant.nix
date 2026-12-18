@@ -15,20 +15,8 @@
       "zha"
     ];
 
-    # https://github.com/greghesp/ha-bambulab
-    # nix-prefetch-git --url https://github.com/greghesp/ha-bambulab --rev ${VERSION_NUMBER}
     customComponents = [
-      (pkgs.buildHomeAssistantComponent rec {
-        owner = "greghesp";
-        domain = "bambu_lab";
-        version = "2.0.21";
-        src = pkgs.fetchFromGitHub {
-          owner = "greghesp";
-          repo = "ha-bambulab";
-          rev = "v${version}";
-          sha256 = "sha256-lg5NWMcHHYX/iTkMD+v5cY4mN/SVSnmMeXG6TXtfIag=";
-        };
-      })
+      pkgs.home-assistant-custom-components.bambu_lab
     ];
 
     customLovelaceModules = with pkgs.home-assistant-custom-lovelace-modules; [

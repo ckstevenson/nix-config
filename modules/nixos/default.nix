@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }: {
+{ config, lib, pkgs, ... }: {
   options = {
     desktop.enable = lib.mkEnableOption "enables desktop applications";
 
@@ -28,6 +28,8 @@
     ./desktop.nix
     ./gaming.nix
     ./laptop.nix
+    ./clamav.nix
+    ./performance.nix
     ./ssh.nix
     # Note: ollama.nix defines its own `ollama.enable` option. Do not re-declare
     # the option here to avoid duplicate-option errors when this module is
@@ -85,6 +87,7 @@
     };
 
     services.tailscale.enable = true;
+    services.tailscale.extraSetFlags = [ "--operator=${config.username}" ];
     nix.settings.experimental-features = [ "nix-command" "flakes" ];
     # Default: don't enable ollama on all hosts. Enable per-host.
     ollama.enable = lib.mkDefault false;

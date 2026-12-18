@@ -101,6 +101,11 @@
         };
 
         settings = {
+          # Keep Firefox's browser chrome and built-in pages aligned with the
+          # system's Adwaita-dark desktop theme.
+          "extensions.activeThemeID" = "firefox-compact-dark@mozilla.org";
+          "ui.systemUsesDarkTheme" = 1;
+          "layout.css.prefers-color-scheme.content-override" = 0;
           # Enable hardware video decoding
           "media.hardware-video-decoding.enabled" = true;
           # Use GPU-accelerated rendering
